@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <title>Sign In | Pharmacy Dispenser</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body class="auth-body">
+  <main class="auth-card">
+    <div class="auth-brand">
+      <span class="brand-icon" aria-hidden="true">+</span>
+      <div>
+        <h1>Pharmacy Dispenser</h1>
+        <p class="subtitle">Pharmacist Portal</p>
+      </div>
+    </div>
+
+    <!-- Tabs -->
+    <div class="view-switch auth-tabs" role="tablist" focusgroup="tablist nomemory" aria-label="Account Access">
+      <button type="button" role="tab" id="tab-signin" aria-selected="true" focusgroupstart>Sign In</button>
+      <button type="button" role="tab" id="tab-register">Create Account</button>
+    </div>
+
+    <div id="auth-msg" class="inline-msg" role="status" aria-live="polite" hidden></div>
+
+    <!-- Sign In -->
+    <div role="tabpanel" id="panel-signin" aria-labelledby="tab-signin">
+      <form id="login-form" action="/auth-servlet" method="POST" aria-label="Sign In">
+        <input type="hidden" name="action" value="login">
+
+        <div class="field">
+          <label for="login-email">Email Address</label>
+          <input
+            type="email"
+            id="login-email"
+            name="email"
+            autocomplete="username"
+            spellcheck="false"
+            enterkeyhint="next"
+            placeholder="admin@pharmacy.com"
+            required
+          >
+        </div>
+
+        <div class="field">
+          <div class="label-row">
+            <label for="login-password">Password</label>
+            <button type="button" class="toggle-pw" data-target="login-password" aria-pressed="false">Show</button>
+          </div>
+          <input
+            type="password"
+            id="login-password"
+            name="password"
+            autocomplete="current-password"
+            enterkeyhint="done"
+            required
+          >
+        </div>
+
+        <button type="submit" id="login-submit-btn" class="btn-primary auth-submit">Sign In</button>
+      </form>
+    </div>
+
+    <!-- Register -->
+    <div role="tabpanel" id="panel-register" aria-labelledby="tab-register" hidden>
+      <form id="register-form" action="/auth-servlet" method="POST" aria-label="Create Account">
+        <input type="hidden" name="action" value="register">
+
+        <div class="field">
+          <label for="reg-name">Full Name</label>
+          <input
+            type="text"
+            id="reg-name"
+            name="fullName"
+            autocomplete="name"
+            enterkeyhint="next"
+            placeholder="Dr. Alex Morgan"
+            required
+          >
+        </div>
+
+        <div class="field">
+          <label for="reg-email">Email Address</label>
+          <input
+            type="email"
+            id="reg-email"
+            name="email"
+            autocomplete="username"
+            spellcheck="false"
+            enterkeyhint="next"
+            placeholder="you@hospital.com"
+            required
+          >
+        </div>
+
+        <div class="field">
+          <div class="label-row">
+            <label for="reg-password">New Password</label>
+            <button type="button" class="toggle-pw" data-target="reg-password" aria-pressed="false">Show</button>
+          </div>
+          <span id="reg-pw-hint" class="field-hint">Minimum 6 characters</span>
+          <input
+            type="password"
+            id="reg-password"
+            name="password"
+            autocomplete="new-password"
+            minlength="6"
+            aria-describedby="reg-pw-hint"
+            enterkeyhint="done"
+            required
+          >
+        </div>
+
+        <button type="submit" id="reg-submit-btn" class="btn-primary auth-submit">Create Account</button>
+      </form>
+    </div>
+  </main>
+
+  <script>
+    const authMsg = document.getElementById('auth-msg');
+    function showAuthMsg(text, isError) {
+      authMsg.hidden = false;
+      authMsg.className = 'inline-msg ' + (isError ? 'msg-error' : 'msg-ok');
+      authMsg.textContent = text;
+    }
+
+    if (window.location.protocol === 'file:') {
+      showAuthMsg('Please open this page through the running Java server (e.g. http://localhost:8080), not directly as a file.', true);
+    }
+
+    // Tabs
+    const tabs = [document.getElementById('tab-signin'), document.getElementById('tab-register')];
+    const panels = [document.getElementById('panel-signin'), document.getElementById('panel-register')];
+
+    function switchAuthTab(idx) {
+      authMsg.hidden = true;
+      tabs.forEach((t, i) => {
+        const active = i === idx;
+        t.setAttribute('aria-selected', active ? 'true' : 'false');
+        t.toggleAttribute('focusgroupstart', active);
+        panels[i].hidden = !active;
+      });
+    }
+
+    tabs.forEach((t, i) => {
+      t.addEventListener('click', () => switchAuthTab(i));
+      t.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+          e.preventDefault();
+          const next = (i + 1) % 2;
+          switchAuthTab(next);
+          tabs[next].focus();
+        }
+      });
+    });
+
+    // Password toggle
+    document.querySelectorAll('.toggle-pw').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const input = document.getElementById(btn.dataset.target);
+        const showing = input.type === 'text';
+        input.type = showing ? 'password' : 'text';
+        btn.setAttribute('aria-pressed', String(!showing));
+        btn.textContent = showing ? 'Show' : 'Hide';
+      });
+    });
+
+    async function submitAuthForm(form, btn, busyText, defaultText) {
+      btn.disabled = true;
+      btn.textContent = busyText;
+      try {
+        const params = new URLSearchParams();
+        for (const [k, v] of new FormData(form).entries()) {
+          params.append(k, String(v));
+        }
+        const res = await fetch('/auth-servlet', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
+          body: params.toString()
+        });
+        const rawText = await res.text();
+        let data;
+        try {
+          data = JSON.parse(rawText);
+        } catch {
+          showAuthMsg('Unexpected server response. Please refresh and try again.', true);
+          return;
+        }
+        showAuthMsg(data.message || (data.success ? 'Success!' : 'Request failed.'), !data.success);
+        if (data.success) {
+          if (data.sessionId) {
+            sessionStorage.setItem('pharmacy_sid', data.sessionId);
+          }
+          window.location.href = '/index.html';
+        }
+      } catch (err) {
+        showAuthMsg('Unable to reach server. Please try again.', true);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = defaultText;
+      }
+    }
+
+    document.getElementById('login-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      submitAuthForm(e.target, document.getElementById('login-submit-btn'), 'Signing in...', 'Sign In');
+    });
+
+    document.getElementById('register-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      submitAuthForm(e.target, document.getElementById('reg-submit-btn'), 'Creating account...', 'Create Account');
+    });
+  </script>
+</body>
+</html>

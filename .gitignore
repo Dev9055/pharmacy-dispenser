@@ -1,0 +1,24 @@
+# Exclude PDFs and university/personal document exports
+*.pdf
+*.PDF
+*.docx
+*.pptx
+slides/
+diagrams/*logo*.png
+
+# Local database credentials (copy db.properties.example -> db.properties)
+db.properties
+
+# Compiled Java classes and build output
+*.class
+target/
+
+# Local database files and logs
+data/*.sqlite
+*.log
+
+# macOS / IDE metadata
+.DS_Store
+.idea/
+*.iml
+.vscode/

@@ -1,0 +1,885 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <title>Pharmacy Dispenser</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="topbar no-print">
+    <div class="container topbar-inner">
+      <div class="brand">
+        <span class="brand-icon" aria-hidden="true">+</span>
+        <div>
+          <h1>Pharmacy Dispenser</h1>
+          <p class="subtitle">Logged in as <strong id="user-name">Pharmacist</strong></p>
+        </div>
+      </div>
+
+      <!-- Tabs -->
+      <div class="view-switch" role="tablist" focusgroup="tablist nomemory" aria-label="App Views">
+        <button type="button" role="tab" id="tab-meds" aria-selected="true" focusgroupstart>Medicines</button>
+        <button type="button" role="tab" id="tab-billing">Billing History</button>
+        <button type="button" role="tab" id="tab-ai">AI Analytics</button>
+      </div>
+
+      <div class="topbar-actions">
+        <button type="button" id="open-add-btn" class="btn-primary">+ Add Medicine</button>
+        <button type="button" id="logout-btn" class="btn-secondary">Logout</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container no-print">
+    <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+    <!-- Medicines -->
+    <div role="tabpanel" id="panel-meds" aria-labelledby="tab-meds">
+      <section class="stats-grid" aria-label="Inventory Summary">
+        <div class="stat-card">
+          <span class="stat-label">Total Medicines</span>
+          <strong class="stat-value" id="stat-total">0</strong>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">Low Stock (&lt; 10)</span>
+          <strong class="stat-value stat-warn" id="stat-low">0</strong>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">Estimated Restock Cost</span>
+          <strong class="stat-value" id="stat-cost">Rs. 0</strong>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-header">
+          <h2>Medicines</h2>
+          <search>
+            <label for="search-input" class="visually-hidden">Search medicines</label>
+            <input type="search" id="search-input" placeholder="Search by name or ID..." autocomplete="off">
+          </search>
+        </div>
+
+        <div class="table-wrapper" tabindex="0" role="region" aria-label="Medicines List">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Medicine</th>
+                <th scope="col">Type</th>
+                <th scope="col">Dosage</th>
+                <th scope="col">Price</th>
+                <th scope="col">Stock</th>
+                <th scope="col">AI Demand</th>
+                <th scope="col">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="inventory-body">
+              <tr><td colspan="7" class="empty-cell">Loading medicines...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+
+    <!-- Billing -->
+    <div role="tabpanel" id="panel-billing" aria-labelledby="tab-billing" hidden>
+      <section class="stats-grid" aria-label="Billing Summary">
+        <div class="stat-card">
+          <span class="stat-label">Total Invoices</span>
+          <strong class="stat-value" id="bill-stat-count">0</strong>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">Total Units Dispensed</span>
+          <strong class="stat-value" id="bill-stat-units">0</strong>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">Total Revenue (incl. 12% GST)</span>
+          <strong class="stat-value stat-ok" id="bill-stat-rev">Rs. 0</strong>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-header">
+          <h2>Billing History</h2>
+          <search>
+            <label for="invoice-search" class="visually-hidden">Search invoices</label>
+            <input type="search" id="invoice-search" placeholder="Search patient or invoice #..." autocomplete="off">
+          </search>
+        </div>
+
+        <div class="table-wrapper" tabindex="0" role="region" aria-label="Billing History">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Invoice #</th>
+                <th scope="col">Patient</th>
+                <th scope="col">Medicine</th>
+                <th scope="col">Qty</th>
+                <th scope="col">Subtotal</th>
+                <th scope="col">GST (12%)</th>
+                <th scope="col">Total</th>
+                <th scope="col">Date &amp; Time</th>
+                <th scope="col">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="billing-body">
+              <tr><td colspan="9" class="empty-cell">No invoices yet.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+
+    <!-- JLearn AI -->
+    <div role="tabpanel" id="panel-ai" aria-labelledby="tab-ai" hidden>
+      <div class="ai-grid">
+        <section class="card ai-card">
+          <div class="card-header">
+            <h2>Prescription Safety</h2>
+            <label for="ai-clf-model" class="visually-hidden">Choose Classifier</label>
+            <select id="ai-clf-model" class="compact-select">
+              <option value="LOGISTIC">LogisticRegression</option>
+              <option value="RANDOM_FOREST">RandomForestClassifier</option>
+              <option value="DECISION_TREE">DecisionTreeClassifier</option>
+              <option value="NAIVE_BAYES">GaussianNaiveBayes</option>
+              <option value="KNN">KNNClassifier</option>
+              <option value="SVM">SVM</option>
+            </select>
+          </div>
+
+          <div class="card-body">
+            <div class="slider-group">
+              <div class="slider-row">
+                <label for="ai-age">Patient Age: <strong id="val-age">45</strong> yrs</label>
+                <input type="range" id="ai-age" min="10" max="90" value="45">
+              </div>
+              <div class="slider-row">
+                <label for="ai-weight">Body Weight: <strong id="val-weight">68</strong> kg</label>
+                <input type="range" id="ai-weight" min="30" max="120" value="68">
+              </div>
+              <div class="slider-row">
+                <label for="ai-req-dose">Requested Dose: <strong id="val-req-dose">500</strong> mg</label>
+                <input type="range" id="ai-req-dose" min="50" max="1500" step="50" value="500">
+              </div>
+              <div class="slider-row">
+                <label for="ai-std-dose">Standard Dose: <strong id="val-std-dose">500</strong> mg</label>
+                <input type="range" id="ai-std-dose" min="50" max="1000" step="50" value="500">
+              </div>
+              <div class="slider-row">
+                <label for="ai-freq">Doses Per Day: <strong id="val-freq">2</strong>x</label>
+                <input type="range" id="ai-freq" min="1" max="6" value="2">
+              </div>
+            </div>
+
+            <div id="safety-result" class="ai-result-box">
+              <div class="verdict-line">
+                <strong id="safety-verdict">Calculating...</strong>
+                <span id="safety-risk-pct" class="pill">0% risk</span>
+              </div>
+              <div class="meter-track" aria-hidden="true">
+                <div id="safety-meter-fill" class="meter-fill"></div>
+              </div>
+              <p class="ai-meta" id="safety-metrics">Model Accuracy: -- | F1 Score: --</p>
+            </div>
+          </div>
+        </section>
+
+        <section class="card ai-card">
+          <div class="card-header">
+            <h2>Demand Forecast</h2>
+            <label for="ai-reg-model" class="visually-hidden">Choose Regressor</label>
+            <select id="ai-reg-model" class="compact-select">
+              <option value="LINEAR">LinearRegression</option>
+              <option value="RIDGE">RidgeRegression</option>
+              <option value="RANDOM_FOREST">RandomForestRegressor</option>
+              <option value="KNN">KNNRegressor</option>
+            </select>
+          </div>
+
+          <div class="card-body">
+            <div class="slider-row" style="margin-block-end: 0.75rem;">
+              <label for="ai-days">Forecast Horizon: <strong id="val-days">14</strong> days</label>
+              <input type="range" id="ai-days" min="7" max="60" value="14">
+            </div>
+            <p class="ai-meta" id="forecast-metrics" style="margin-block-end: 0.75rem;">RMSE: -- | R&sup2; Score: --</p>
+            <div class="table-wrapper" tabindex="0" role="region" aria-label="Demand Forecast Results">
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">Medicine</th>
+                    <th scope="col">Stock</th>
+                    <th scope="col">Days Left</th>
+                    <th scope="col">Restock</th>
+                    <th scope="col">Status</th>
+                  </tr>
+                </thead>
+                <tbody id="forecast-body">
+                  <tr><td colspan="5" class="empty-cell">Loading forecast...</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <section class="card" style="margin-block-start: 1.25rem;">
+        <div class="card-header">
+          <h2>Inventory Grouping</h2>
+          <div class="cluster-controls">
+            <label for="ai-clu-model" class="visually-hidden">Cluster Algorithm</label>
+            <select id="ai-clu-model" class="compact-select">
+              <option value="KMEANS_PP">KMeansPlusPlus</option>
+              <option value="KMEANS">KMeans</option>
+              <option value="KMEDOIDS">KMedoids</option>
+              <option value="DBSCAN">DBSCAN</option>
+            </select>
+            <label for="ai-clu-k" class="compact-label">Groups: <strong id="val-k">2</strong></label>
+            <input type="range" id="ai-clu-k" min="2" max="3" value="2" style="inline-size: 70px;">
+            <span class="pill" id="cluster-score">Silhouette: --</span>
+          </div>
+        </div>
+        <div class="table-wrapper" tabindex="0" role="region" aria-label="Inventory Clusters">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Medicine</th>
+                <th scope="col">Current Stock</th>
+                <th scope="col">Restock Cost</th>
+                <th scope="col">Assigned Group</th>
+              </tr>
+            </thead>
+            <tbody id="cluster-body">
+              <tr><td colspan="4" class="empty-cell">Loading groups...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- Add Modal -->
+  <dialog id="add-dialog" closedby="any" aria-labelledby="add-dialog-title">
+    <div class="dialog-header">
+      <h2 id="add-dialog-title">Add New Medicine</h2>
+      <button type="button" class="icon-close" data-close="add-dialog" aria-label="Close">&times;</button>
+    </div>
+    <form id="add-form">
+      <input type="hidden" name="action" value="add">
+      <div class="form-grid">
+        <div class="field">
+          <label for="add-id">ID</label>
+          <input type="text" id="add-id" name="id" placeholder="M004" required autocorrect="off" autocapitalize="none" spellcheck="false">
+        </div>
+        <div class="field">
+          <label for="add-name">Medicine Name</label>
+          <input type="text" id="add-name" name="name" placeholder="Cetirizine" required>
+        </div>
+      </div>
+
+      <div class="form-grid">
+        <div class="field">
+          <label for="add-type">Type</label>
+          <select id="add-type" name="type">
+            <option value="1">Tablet (Rs. 15/unit)</option>
+            <option value="2">Liquid (Rs. 60/unit)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="add-batch">Batch Code</label>
+          <input type="text" id="add-batch" name="batch" value="BATCH-D10" required autocorrect="off" autocapitalize="none" spellcheck="false">
+        </div>
+      </div>
+
+      <div class="form-grid">
+        <div class="field">
+          <label for="add-stock">Stock Quantity</label>
+          <input type="text" inputmode="numeric" id="add-stock" name="stock" value="20" required>
+        </div>
+        <div class="field">
+          <label for="add-dosage">Dosage (mg)</label>
+          <input type="text" inputmode="decimal" id="add-dosage" name="dosage" value="500" required>
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="add-extra" id="add-extra-label">Pills per Bottle</label>
+        <input type="text" inputmode="decimal" id="add-extra" name="extra" value="20" required>
+      </div>
+
+      <div class="dialog-actions">
+        <button type="button" class="btn-secondary" data-close="add-dialog">Cancel</button>
+        <button type="submit" class="btn-primary">Save Medicine</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Dispense Modal -->
+  <dialog id="dispense-dialog" closedby="any" aria-labelledby="dispense-dialog-title">
+    <div class="dialog-header">
+      <h2 id="dispense-dialog-title">Dispense &amp; Generate Invoice</h2>
+      <button type="button" class="icon-close" data-close="dispense-dialog" aria-label="Close">&times;</button>
+    </div>
+    <p class="dialog-sub" id="dispense-med-summary"></p>
+    <form id="dispense-form">
+      <input type="hidden" id="disp-id" name="id">
+      <div class="field">
+        <label for="disp-patient">Patient Name</label>
+        <input type="text" id="disp-patient" name="patientName" placeholder="e.g. Alex Carter" autocomplete="name" required>
+      </div>
+      <div class="form-grid">
+        <div class="field">
+          <label for="disp-qty">Quantity</label>
+          <input type="text" inputmode="numeric" id="disp-qty" name="qty" value="1" required>
+        </div>
+        <div class="field">
+          <label for="disp-dose">Prescription Dose (mg)</label>
+          <input type="text" inputmode="decimal" id="disp-dose" name="dosage" required>
+        </div>
+      </div>
+      <div class="bill-preview" id="dispense-bill-preview">Estimated Total (incl. 12% GST): Rs. 0.00</div>
+      <div id="verify-feedback" class="inline-msg" hidden></div>
+      <div class="dialog-actions">
+        <button type="button" id="verify-btn" class="btn-secondary">Verify Dose</button>
+        <button type="submit" class="btn-primary">Dispense &amp; Generate Bill</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Restock Modal -->
+  <dialog id="restock-dialog" closedby="any" aria-labelledby="restock-dialog-title">
+    <div class="dialog-header">
+      <h2 id="restock-dialog-title">Restock Medicine</h2>
+      <button type="button" class="icon-close" data-close="restock-dialog" aria-label="Close">&times;</button>
+    </div>
+    <p class="dialog-sub" id="restock-med-summary"></p>
+    <form id="restock-form">
+      <input type="hidden" name="action" value="restock">
+      <input type="hidden" id="restock-id" name="id">
+
+      <div class="quick-chips" role="group" aria-label="Quick restock amounts">
+        <button type="button" class="btn-sm btn-secondary chip-qty" data-qty="10">+10</button>
+        <button type="button" class="btn-sm btn-secondary chip-qty" data-qty="25">+25</button>
+        <button type="button" class="btn-sm btn-secondary chip-qty" data-qty="50">+50</button>
+        <button type="button" class="btn-sm btn-secondary chip-qty" data-qty="100">+100</button>
+      </div>
+
+      <div class="field">
+        <label for="restock-qty">Units to Add</label>
+        <input type="text" inputmode="numeric" id="restock-qty" name="qty" value="25" required>
+      </div>
+
+      <div class="dialog-actions">
+        <button type="button" class="btn-secondary" data-close="restock-dialog">Cancel</button>
+        <button type="submit" class="btn-success">Confirm Restock</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Invoice Modal -->
+  <dialog id="invoice-dialog" class="printable-receipt" closedby="any" aria-labelledby="invoice-dialog-title">
+    <div class="receipt-paper">
+      <div class="receipt-top">
+        <div>
+          <h2 id="invoice-dialog-title">HOSPITAL PHARMACY INVOICE</h2>
+          <p class="receipt-sub">Tax Invoice (GST 12%)</p>
+        </div>
+        <button type="button" class="icon-close no-print" data-close="invoice-dialog" aria-label="Close">&times;</button>
+      </div>
+
+      <div class="receipt-meta">
+        <div><span>Invoice No:</span> <strong id="rec-no">INV-...</strong></div>
+        <div><span>Date &amp; Time:</span> <strong id="rec-date">...</strong></div>
+        <div><span>Patient Name:</span> <strong id="rec-patient">...</strong></div>
+        <div><span>Status:</span> <strong class="paid-tag">PAID</strong></div>
+      </div>
+
+      <table class="receipt-table">
+        <thead>
+          <tr>
+            <th scope="col">Item</th>
+            <th scope="col">Qty</th>
+            <th scope="col">Rate</th>
+            <th scope="col">Amount</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td id="rec-item">Paracetamol (M001)</td>
+            <td id="rec-qty">1</td>
+            <td id="rec-rate">Rs. 15.00</td>
+            <td id="rec-sub">Rs. 15.00</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <div class="receipt-totals">
+        <div class="tot-row"><span>Subtotal</span><span id="rec-subtotal">Rs. 15.00</span></div>
+        <div class="tot-row"><span>GST (12%)</span><span id="rec-gst">Rs. 1.80</span></div>
+        <div class="tot-row tot-grand"><span>Grand Total</span><strong id="rec-total">Rs. 16.80</strong></div>
+      </div>
+
+      <div class="dialog-actions no-print">
+        <button type="button" class="btn-secondary" data-close="invoice-dialog">Close</button>
+        <button type="button" id="print-invoice-btn" class="btn-primary">Print / Save PDF</button>
+      </div>
+    </div>
+  </dialog>
+
+  <script>
+    let allItems = [];
+    let allInvoices = [];
+    let selectedMedUnitPrice = 15.0;
+
+    const toast = document.getElementById('toast');
+    const addDialog = document.getElementById('add-dialog');
+    const dispenseDialog = document.getElementById('dispense-dialog');
+    const restockDialog = document.getElementById('restock-dialog');
+    const invoiceDialog = document.getElementById('invoice-dialog');
+    const verifyFeedback = document.getElementById('verify-feedback');
+
+    function showToast(msg, isError = false) {
+      toast.hidden = false;
+      toast.className = 'toast ' + (isError ? 'toast-error' : 'toast-ok');
+      toast.textContent = msg;
+      clearTimeout(toast._timer);
+      toast._timer = setTimeout(() => { toast.hidden = true; }, 4500);
+    }
+
+    function authHeaders(extra = {}) {
+      const sid = sessionStorage.getItem('pharmacy_sid');
+      const headers = { ...extra };
+      if (sid) headers['X-Session-Id'] = sid;
+      return headers;
+    }
+
+    async function apiPost(url, formOrObj) {
+      const params = new URLSearchParams();
+      if (formOrObj instanceof FormData) {
+        for (const [k, v] of formOrObj.entries()) params.append(k, String(v));
+      } else {
+        for (const [k, v] of Object.entries(formOrObj)) params.append(k, String(v));
+      }
+      const res = await fetch(url, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: authHeaders({ 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' }),
+        body: params.toString()
+      });
+      if (res.status === 401) {
+        window.location.href = '/login.html';
+        return { success: false, message: 'Session expired. Please sign in again.' };
+      }
+      return await res.json();
+    }
+
+    // Logout
+    document.getElementById('logout-btn').addEventListener('click', async () => {
+      try {
+        await apiPost('/auth-servlet', { action: 'logout' });
+      } finally {
+        sessionStorage.removeItem('pharmacy_sid');
+        window.location.href = '/login.html';
+      }
+    });
+
+    // Tabs
+    const tabs = [
+      document.getElementById('tab-meds'),
+      document.getElementById('tab-billing'),
+      document.getElementById('tab-ai')
+    ];
+    const panels = [
+      document.getElementById('panel-meds'),
+      document.getElementById('panel-billing'),
+      document.getElementById('panel-ai')
+    ];
+
+    function activateTab(idx) {
+      tabs.forEach((t, i) => {
+        const active = i === idx;
+        t.setAttribute('aria-selected', active ? 'true' : 'false');
+        t.toggleAttribute('focusgroupstart', active);
+        panels[i].hidden = !active;
+      });
+      if (idx === 2) {
+        runSafetyAI();
+        runForecastAI();
+        runClusterAI();
+      }
+    }
+
+    tabs.forEach((tab, idx) => {
+      tab.addEventListener('click', () => activateTab(idx));
+      tab.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowRight') {
+          e.preventDefault();
+          const next = (idx + 1) % tabs.length;
+          activateTab(next);
+          tabs[next].focus();
+        } else if (e.key === 'ArrowLeft') {
+          e.preventDefault();
+          const prev = (idx - 1 + tabs.length) % tabs.length;
+          activateTab(prev);
+          tabs[prev].focus();
+        }
+      });
+    });
+
+    document.querySelectorAll('[data-close]').forEach(btn => {
+      btn.addEventListener('click', () => document.getElementById(btn.dataset.close).close());
+    });
+
+    document.querySelectorAll('.chip-qty').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.getElementById('restock-qty').value = btn.dataset.qty;
+      });
+    });
+
+    document.getElementById('print-invoice-btn').addEventListener('click', () => window.print());
+
+    function openInvoiceModal(inv) {
+      document.getElementById('rec-no').textContent = inv.invoiceNo;
+      document.getElementById('rec-date').textContent = inv.createdAt;
+      document.getElementById('rec-patient').textContent = inv.patientName;
+      document.getElementById('rec-item').textContent = `${inv.medicationName} (${inv.medicationId})`;
+      document.getElementById('rec-qty').textContent = inv.quantity;
+      document.getElementById('rec-rate').textContent = `Rs. ${Number(inv.unitPrice).toFixed(2)}`;
+      document.getElementById('rec-sub').textContent = `Rs. ${Number(inv.subtotal).toFixed(2)}`;
+      document.getElementById('rec-subtotal').textContent = `Rs. ${Number(inv.subtotal).toFixed(2)}`;
+      document.getElementById('rec-gst').textContent = `Rs. ${Number(inv.gstAmount).toFixed(2)}`;
+      document.getElementById('rec-total').textContent = `Rs. ${Number(inv.totalAmount).toFixed(2)}`;
+      invoiceDialog.showModal();
+    }
+
+    function updateBillPreview() {
+      const qty = Math.max(1, parseInt(document.getElementById('disp-qty').value, 10) || 1);
+      const sub = selectedMedUnitPrice * qty;
+      const total = (sub * 1.12).toFixed(2);
+      document.getElementById('dispense-bill-preview').textContent =
+        `Estimated Bill: Rs. ${sub.toFixed(2)} + 12% GST = Rs. ${total}`;
+    }
+
+    document.getElementById('disp-qty').addEventListener('input', updateBillPreview);
+
+    document.getElementById('open-add-btn').addEventListener('click', () => {
+      document.getElementById('add-id').value = 'M00' + (allItems.length + 1);
+      addDialog.showModal();
+    });
+
+    document.getElementById('add-type').addEventListener('change', (e) => {
+      document.getElementById('add-extra-label').textContent =
+        e.target.value === '2' ? 'Volume per Bottle (ml)' : 'Pills per Bottle';
+    });
+
+    function renderTable(query = '') {
+      const tbody = document.getElementById('inventory-body');
+      const q = query.trim().toLowerCase();
+      const filtered = allItems.filter(item =>
+        !q || item.name.toLowerCase().includes(q) || item.id.toLowerCase().includes(q)
+      );
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="7" class="empty-cell">No medicines found.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = '';
+      for (const item of filtered) {
+        const tr = document.createElement('tr');
+        const isLow = item.stock < 10;
+        tr.innerHTML = `
+          <th scope="row">
+            <div class="med-name">${item.name}</div>
+            <div class="med-meta">${item.id} &bull; ${item.batch} &bull; ${item.storage}</div>
+          </th>
+          <td><span class="pill">${item.type}</span></td>
+          <td>${item.dosage} mg</td>
+          <td>Rs. ${Number(item.unitPrice).toFixed(0)}</td>
+          <td>
+            <span class="stock-pill ${isLow ? 'stock-low' : 'stock-ok'}">
+              ${item.stock} ${isLow ? '(Low)' : 'in stock'}
+            </span>
+          </td>
+          <td>${item.aiDemand} / wk</td>
+          <td class="actions-cell">
+            <button type="button" class="btn-sm btn-primary btn-dispense">Dispense &amp; Bill</button>
+            <button type="button" class="btn-sm btn-success btn-restock">Restock</button>
+            <button type="button" class="btn-sm btn-ghost-danger btn-delete">Delete</button>
+          </td>
+        `;
+
+        tr.querySelector('.btn-dispense').addEventListener('click', () => {
+          selectedMedUnitPrice = Number(item.unitPrice) || 15.0;
+          document.getElementById('disp-id').value = item.id;
+          document.getElementById('disp-patient').value = '';
+          document.getElementById('disp-qty').value = '1';
+          document.getElementById('disp-dose').value = item.dosage;
+          document.getElementById('dispense-med-summary').textContent =
+            `${item.name} (${item.id}) — Available Stock: ${item.stock} | Rate: Rs. ${selectedMedUnitPrice.toFixed(2)}`;
+          verifyFeedback.hidden = true;
+          updateBillPreview();
+          dispenseDialog.showModal();
+        });
+
+        tr.querySelector('.btn-restock').addEventListener('click', () => {
+          document.getElementById('restock-id').value = item.id;
+          document.getElementById('restock-qty').value = '25';
+          document.getElementById('restock-med-summary').textContent =
+            `${item.name} (${item.id}) — Current Stock: ${item.stock} units`;
+          restockDialog.showModal();
+        });
+
+        tr.querySelector('.btn-delete').addEventListener('click', async () => {
+          try {
+            const data = await apiPost('/pharmacy-servlet', { action: 'delete', id: item.id });
+            showToast(data.message, !data.success);
+            loadInventory();
+          } catch (err) {
+            showToast('Error deleting medicine: ' + err.message, true);
+          }
+        });
+
+        tbody.appendChild(tr);
+      }
+    }
+
+    function renderBillingTable(query = '') {
+      const tbody = document.getElementById('billing-body');
+      const q = query.trim().toLowerCase();
+      const filtered = allInvoices.filter(inv =>
+        !q ||
+        inv.invoiceNo.toLowerCase().includes(q) ||
+        inv.patientName.toLowerCase().includes(q) ||
+        inv.medicationName.toLowerCase().includes(q)
+      );
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="9" class="empty-cell">No invoices found.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = '';
+      for (const inv of filtered) {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <th scope="row"><code>${inv.invoiceNo}</code></th>
+          <td>${inv.patientName}</td>
+          <td>${inv.medicationName} <span class="med-meta">(${inv.medicationId})</span></td>
+          <td>${inv.quantity}</td>
+          <td>Rs. ${Number(inv.subtotal).toFixed(2)}</td>
+          <td>Rs. ${Number(inv.gstAmount).toFixed(2)}</td>
+          <td><strong>Rs. ${Number(inv.totalAmount).toFixed(2)}</strong></td>
+          <td>${inv.createdAt}</td>
+          <td class="actions-cell">
+            <button type="button" class="btn-sm btn-secondary btn-view-inv">Receipt</button>
+            <button type="button" class="btn-sm btn-ghost-danger btn-del-inv">Delete</button>
+          </td>
+        `;
+
+        tr.querySelector('.btn-view-inv').addEventListener('click', () => openInvoiceModal(inv));
+        tr.querySelector('.btn-del-inv').addEventListener('click', async () => {
+          try {
+            const data = await apiPost('/pharmacy-servlet', { action: 'delete_invoice', invoiceNo: inv.invoiceNo });
+            showToast(data.message, !data.success);
+            loadInventory();
+          } catch (err) {
+            showToast('Error deleting invoice: ' + err.message, true);
+          }
+        });
+
+        tbody.appendChild(tr);
+      }
+    }
+
+    async function loadInventory() {
+      try {
+        const res = await fetch('/pharmacy-servlet', {
+          credentials: 'same-origin',
+          headers: authHeaders()
+        });
+        if (res.status === 401) {
+          window.location.href = '/login.html';
+          return;
+        }
+        const data = await res.json();
+        allItems = data.items || [];
+        allInvoices = data.invoices || [];
+
+        document.getElementById('user-name').textContent = data.userName || 'Pharmacist';
+
+        document.getElementById('stat-total').textContent = allItems.length;
+        document.getElementById('stat-low').textContent = allItems.filter(i => i.stock < 10).length;
+        document.getElementById('stat-cost').textContent = 'Rs. ' + data.totalRestockCost;
+
+        document.getElementById('bill-stat-count').textContent = allInvoices.length;
+        document.getElementById('bill-stat-units').textContent = data.totalUnitsSold || 0;
+        document.getElementById('bill-stat-rev').textContent = 'Rs. ' + Number(data.totalRevenue || 0).toFixed(2);
+
+        renderTable(document.getElementById('search-input').value);
+        renderBillingTable(document.getElementById('invoice-search').value);
+      } catch (err) {
+        showToast('Could not load inventory: ' + err.message, true);
+      }
+    }
+
+    document.getElementById('search-input').addEventListener('input', (e) => renderTable(e.target.value));
+    document.getElementById('invoice-search').addEventListener('input', (e) => renderBillingTable(e.target.value));
+
+    document.getElementById('add-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      try {
+        const data = await apiPost('/pharmacy-servlet', new FormData(e.target));
+        showToast(data.message, !data.success);
+        if (data.success) {
+          e.target.reset();
+          addDialog.close();
+          loadInventory();
+        }
+      } catch (err) {
+        showToast('Failed to add medicine: ' + err.message, true);
+      }
+    });
+
+    document.getElementById('restock-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      try {
+        const data = await apiPost('/pharmacy-servlet', new FormData(e.target));
+        showToast(data.message, !data.success);
+        if (data.success) {
+          restockDialog.close();
+          loadInventory();
+        }
+      } catch (err) {
+        showToast('Failed to restock: ' + err.message, true);
+      }
+    });
+
+    document.getElementById('dispense-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      try {
+        const fd = new FormData(e.target);
+        fd.set('action', 'dispense');
+        const data = await apiPost('/pharmacy-servlet', fd);
+        showToast(data.message, !data.success);
+        if (data.success) {
+          dispenseDialog.close();
+          await loadInventory();
+          if (data.invoice) openInvoiceModal(data.invoice);
+        }
+      } catch (err) {
+        showToast('Failed to dispense: ' + err.message, true);
+      }
+    });
+
+    document.getElementById('verify-btn').addEventListener('click', async () => {
+      try {
+        const fd = new FormData(document.getElementById('dispense-form'));
+        fd.set('action', 'verify');
+        const data = await apiPost('/pharmacy-servlet', fd);
+        verifyFeedback.hidden = false;
+        verifyFeedback.className = 'inline-msg ' + (data.success ? 'msg-ok' : 'msg-error');
+        verifyFeedback.textContent = data.message;
+      } catch (err) {
+        showToast('Failed to verify dosage: ' + err.message, true);
+      }
+    });
+
+    // AI
+    async function runSafetyAI() {
+      try {
+        const age = document.getElementById('ai-age').value;
+        const weight = document.getElementById('ai-weight').value;
+        const reqDose = document.getElementById('ai-req-dose').value;
+        const stdDose = document.getElementById('ai-std-dose').value;
+        const freq = document.getElementById('ai-freq').value;
+        const model = document.getElementById('ai-clf-model').value;
+
+        document.getElementById('val-age').textContent = age;
+        document.getElementById('val-weight').textContent = weight;
+        document.getElementById('val-req-dose').textContent = reqDose;
+        document.getElementById('val-std-dose').textContent = stdDose;
+        document.getElementById('val-freq').textContent = freq;
+
+        const d = await apiPost('/pharmacy-servlet', { action: 'ai_safety', model, age, weight, reqDose, stdDose, freq });
+        const box = document.getElementById('safety-result');
+        box.className = 'ai-result-box ' + (d.highRisk ? 'result-risk' : 'result-safe');
+        document.getElementById('safety-verdict').textContent = d.verdict;
+        document.getElementById('safety-risk-pct').textContent = d.riskPercent + '% risk';
+        const fill = document.getElementById('safety-meter-fill');
+        fill.style.width = Math.min(100, Math.max(4, d.riskPercent)) + '%';
+        fill.className = 'meter-fill ' + (d.highRisk ? 'fill-risk' : 'fill-safe');
+        document.getElementById('safety-metrics').textContent =
+          `Model Accuracy: ${d.accuracy}% | F1 Score: ${d.f1Score}% | Dose Ratio: ${d.doseRatio}x`;
+      } catch (err) {
+        showToast('AI safety error: ' + err.message, true);
+      }
+    }
+
+    async function runForecastAI() {
+      try {
+        const model = document.getElementById('ai-reg-model').value;
+        const days = document.getElementById('ai-days').value;
+        document.getElementById('val-days').textContent = days;
+
+        const d = await apiPost('/pharmacy-servlet', { action: 'ai_forecast', model, days });
+        document.getElementById('forecast-metrics').textContent =
+          `RMSE: ${d.rmse} | R\u00B2 Score: ${d.r2} (${d.days}-day projection)`;
+        const tbody = document.getElementById('forecast-body');
+        tbody.innerHTML = '';
+        for (const row of d.rows || []) {
+          const cls = row.status === 'Urgent' ? 'stock-low' : row.status === 'Reorder Soon' ? 'pill' : 'stock-ok';
+          const tr = document.createElement('tr');
+          tr.innerHTML = `
+            <th scope="row">${row.name}</th>
+            <td>${row.stock}</td>
+            <td><strong>${row.daysLeft}d</strong></td>
+            <td>+${row.restock}</td>
+            <td><span class="stock-pill ${cls}">${row.status}</span></td>
+          `;
+          tbody.appendChild(tr);
+        }
+      } catch (err) {
+        showToast('AI forecast error: ' + err.message, true);
+      }
+    }
+
+    async function runClusterAI() {
+      try {
+        const model = document.getElementById('ai-clu-model').value;
+        const k = document.getElementById('ai-clu-k').value;
+        document.getElementById('val-k').textContent = k;
+
+        const d = await apiPost('/pharmacy-servlet', { action: 'ai_cluster', model, k });
+        document.getElementById('cluster-score').textContent = 'Silhouette: ' + d.silhouette;
+        const tbody = document.getElementById('cluster-body');
+        tbody.innerHTML = '';
+        for (const row of d.rows || []) {
+          const tr = document.createElement('tr');
+          tr.innerHTML = `
+            <th scope="row">${row.name} <span class="med-meta">(${row.id})</span></th>
+            <td>${row.stock} units</td>
+            <td>Rs. ${row.cost}</td>
+            <td><span class="pill">${row.groupName}</span></td>
+          `;
+          tbody.appendChild(tr);
+        }
+      } catch (err) {
+        showToast('AI clustering error: ' + err.message, true);
+      }
+    }
+
+    ['ai-age', 'ai-weight', 'ai-req-dose', 'ai-std-dose', 'ai-freq', 'ai-clf-model'].forEach(id => {
+      document.getElementById(id).addEventListener('input', runSafetyAI);
+    });
+    ['ai-days', 'ai-reg-model'].forEach(id => {
+      document.getElementById(id).addEventListener('input', runForecastAI);
+    });
+    ['ai-clu-k', 'ai-clu-model'].forEach(id => {
+      document.getElementById(id).addEventListener('input', runClusterAI);
+    });
+
+    loadInventory();
+  </script>
+</body>
+</html>
